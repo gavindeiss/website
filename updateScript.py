@@ -226,18 +226,34 @@ def blog_entry_parts(path):
 		body_lines.append(line.rstrip())
 
 	body = "\n".join(body_lines).strip()
-	if not body:
-		raise ValueError(f"Blog entry is missing narrative content: {path}")
 
 	return title, posted, body
+
+
+def blog_inline_html(text):
+	formatted = escape(text)
+	formatted = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", formatted)
+	return re.sub(
+		r"\[([^\[\]]+)\]\((https?://[^)\s]+)\)",
+		r'<a href="\2">\1</a>',
+		formatted,
+	)
 
 
 def blog_entry_body_html(text):
 	paragraphs = []
 	for paragraph in re.split(r"\n\s*\n", text.strip()):
-		formatted = escape(paragraph)
-		formatted = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", formatted)
-		formatted = formatted.replace("\n", "<br>")
+		lines = paragraph.splitlines()
+		list_items = [re.fullmatch(r"\s*[-*]\s+(.+)", line) for line in lines]
+		if lines and all(list_items):
+			items = "\n".join(
+				f"<li>{blog_inline_html(item.group(1))}</li>"
+				for item in list_items
+			)
+			paragraphs.append(f"<ul>{items}</ul>")
+			continue
+
+		formatted = "<br>".join(blog_inline_html(line) for line in lines)
 		paragraphs.append(f"<p>{formatted}</p>")
 	return "\n".join(paragraphs) if paragraphs else "<p></p>"
 
@@ -255,17 +271,23 @@ def blog_entry_audio_html(entry):
 		".webm": "audio/webm",
 	}
 	audio_files = sorted(
-		(path for path in entry.parent.iterdir() if path.is_file() and path.suffix.lower() in audio_types),
-		key=lambda path: path.name.lower(),
+		(
+			path for path in entry.parent.rglob("*")
+			if path.is_file() and path.suffix.lower() in audio_types
+		),
+		key=lambda path: path.relative_to(entry.parent).as_posix().lower(),
 	)
 	if not audio_files:
 		return ""
 
 	players = []
 	for audio_file in audio_files:
-		source = f"../entries/{quote(entry.parent.name)}/{quote(audio_file.name)}"
+		relative_path = audio_file.relative_to(entry.parent).as_posix()
+		source = f"../entries/{quote(entry.parent.name)}/{quote(relative_path)}"
+		caption = re.sub(r"_(?:Q4_2026|2026_Q4)$", "", audio_file.stem, flags=re.IGNORECASE)
+		caption = escape(caption.replace("_", " ").title())
 		players.append(
-			f'<figure class="entry-media"><figcaption>Work-in-progress audio</figcaption>'
+			f'<figure class="entry-media"><figcaption>{caption}</figcaption>'
 			f'<audio controls preload="metadata"><source src="{source}" type="{audio_types[audio_file.suffix.lower()]}">'
 			"Your browser does not support embedded audio.</audio></figure>"
 		)
@@ -337,8 +359,18 @@ def build_blog_preview(title, posted, body, slug, href):
         </article>'''
 
 
+def blog_entry_slug(entry):
+	if entry.parent == BLOG_ENTRY_ROOT:
+		return entry.stem
+	return entry.parent.name.removesuffix(".txt")
+
+
 def build_blog_markup(link_target):
-	entries = sorted(BLOG_ENTRY_ROOT.rglob("*.txt"), key=lambda path: path.name, reverse=True)
+	entries = sorted(
+		(path for path in BLOG_ENTRY_ROOT.rglob("*.txt") if path.is_file()),
+		key=blog_entry_slug,
+		reverse=True,
+	)
 	if not entries:
 		return '''        <article class="writing-entry">
             <p class="entry-label">Blog</p>
@@ -350,7 +382,10 @@ def build_blog_markup(link_target):
 	output = []
 	for entry in entries:
 		title, posted, body = blog_entry_parts(entry)
-		slug = entry.stem
+		if not body:
+			print(f"Skipping blog entry without narrative content: {entry}")
+			continue
+		slug = blog_entry_slug(entry)
 		(BLOG_PAGE_ROOT / f"{slug}.html").write_text(
 			build_blog_post_page(title, posted, blog_entry_body_html(body), blog_entry_audio_html(entry)),
 			encoding="utf-8",

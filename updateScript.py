@@ -280,21 +280,94 @@ def blog_entry_audio_html(entry):
 	if not audio_files:
 		return ""
 
-	players = []
-	for audio_file in audio_files:
+	featured_order = (
+		"sugar_spice_and_everything_nice_Q4_2026.wav",
+		"peach_and_toad_2026_Q4.wav",
+		"cleopatra_isis_2026_Q4.wav",
+	)
+	audio_by_name = {path.name: path for path in audio_files}
+	featured_files = [audio_by_name[name] for name in featured_order if name in audio_by_name]
+
+	def build_player(audio_file):
 		relative_path = audio_file.relative_to(entry.parent).as_posix()
 		source = f"../entries/{quote(entry.parent.name)}/{quote(relative_path)}"
 		caption = re.sub(r"_(?:Q4_2026|2026_Q4)$", "", audio_file.stem, flags=re.IGNORECASE)
 		caption = escape(caption.replace("_", " ").title())
-		players.append(
+		return (
 			f'<figure class="entry-media"><figcaption>{caption}</figcaption>'
 			f'<audio controls preload="metadata"><source src="{source}" type="{audio_types[audio_file.suffix.lower()]}">'
 			"Your browser does not support embedded audio.</audio></figure>"
 		)
-	return "\n".join(players)
+
+	full_tracks = "".join(build_player(path) for path in audio_files)
+	featured_tracks = "".join(build_player(path) for path in featured_files)
+	audio_menu = (
+		'<details class="entry-audio">'
+		f"<summary>All {len(audio_files)} full tracks</summary>"
+		f'<div class="entry-audio-list">{full_tracks}</div>'
+		"</details>"
+	)
+	if not featured_files:
+		return audio_menu
+
+	featured_menu = (
+		'<section class="entry-audio-featured" aria-label="Featured tracks">'
+		f"<h2>Preview the first {len(featured_files)} tracks</h2>{featured_tracks}"
+		"</section>"
+	)
+	return f"{audio_menu}\n{featured_menu}"
 
 
-def build_blog_post_page(title, posted, body_html, audio_html=""):
+def blog_entry_image_html(entry):
+	if entry.parent == BLOG_ENTRY_ROOT:
+		return ""
+
+	image_types = {".avif", ".gif", ".jpeg", ".jpg", ".png", ".webp"}
+	image_files = sorted(
+		(
+			path for path in entry.parent.rglob("*")
+			if path.is_file() and path.suffix.lower() in image_types
+		),
+		key=lambda path: path.relative_to(entry.parent).as_posix().lower(),
+	)
+	if not image_files:
+		return ""
+
+	figures = []
+	for image_file in image_files:
+		relative_path = image_file.relative_to(entry.parent).as_posix()
+		source = f"../entries/{quote(entry.parent.name)}/{quote(relative_path)}"
+		if image_file.stem.lower().startswith("divine_fem_albumart"):
+			caption = "Divine Feminine album art (work in progress)"
+			alt = "Photograph of work-in-progress Divine Feminine album art"
+		elif image_file.stem.lower().startswith("kent_tavern"):
+			caption = "Kent Tavern (work in progress)"
+			alt = "Photograph of a work-in-progress drawing of a tavern"
+		else:
+			caption = re.sub(
+				r"_(?:WIP_)?(?:Q4_2026|2026_Q4)$",
+				"",
+				image_file.stem,
+				flags=re.IGNORECASE,
+			)
+			caption = caption.replace("_", " ").title()
+			alt = caption
+		figures.append(
+			f'<figure class="entry-image"><img src="{source}" alt="{escape(alt)}" loading="lazy" decoding="async">'
+			f"<figcaption>{escape(caption)}</figcaption></figure>"
+		)
+	return (
+		'<details class="entry-art">'
+		"<summary>Basquiet, but worse. Click at your own risk</summary>"
+		f'<div class="entry-image-gallery">{"".join(figures)}</div>'
+		"</details>"
+	)
+
+
+def build_blog_post_page(title, posted, body_html, audio_html="", image_html=""):
+	content_html = "\n".join(
+		part for part in (body_html, audio_html, image_html) if part
+	)
 	return f'''<!DOCTYPE html>
 <html lang="en">
 
@@ -332,8 +405,7 @@ def build_blog_post_page(title, posted, body_html, audio_html=""):
             <p class="blog-entry-meta">Posted <time>{escape(posted)}</time></p>
         </header>
         <div class="blog-entry-content">
-            {body_html}
-			{audio_html}
+{content_html}
         </div>
     </article>
 </main>
@@ -387,7 +459,13 @@ def build_blog_markup(link_target):
 			continue
 		slug = blog_entry_slug(entry)
 		(BLOG_PAGE_ROOT / f"{slug}.html").write_text(
-			build_blog_post_page(title, posted, blog_entry_body_html(body), blog_entry_audio_html(entry)),
+			build_blog_post_page(
+				title,
+				posted,
+				blog_entry_body_html(body),
+				blog_entry_audio_html(entry),
+				blog_entry_image_html(entry),
+			),
 			encoding="utf-8",
 		)
 		output.append(build_blog_preview(title, posted, body, slug, f"{link_target}/{slug}.html"))

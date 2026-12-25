@@ -6,8 +6,10 @@ To update the writing page after adding a poem, run:
 python3 updateScript.py
 
 After adding or editing a blog post, run the same command to regenerate the
-blog pages. For a post with audio, put `entry.txt` and the audio files in a
-folder under `blog/entries/`.
+blog pages. For a post with media, put `entry.txt` in a folder under
+`blog/entries/`; audio and image files can be placed in subfolders there.
+Audio appears in a collapsed list with featured tracks below it. Images
+appear in a collapsible gallery after the post.
 
 Short stories can be added as `.docx` files under
 `writing/shortStories/<year>/`. The filename becomes the story title, and

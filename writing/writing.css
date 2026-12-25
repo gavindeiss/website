@@ -291,6 +291,79 @@ h1 {
     width: 100%;
 }
 
+.entry-audio {
+    border: 1px solid #c9c3b1;
+    margin: 2rem 0 0;
+}
+
+.entry-art {
+    border: 1px solid #c9c3b1;
+    margin: 2rem 0;
+}
+
+.entry-audio summary,
+.entry-art summary {
+    cursor: pointer;
+    font-weight: bold;
+    padding: 0.75rem 1rem;
+}
+
+.entry-audio[open] summary,
+.entry-art[open] summary {
+    border-bottom: 1px solid #c9c3b1;
+}
+
+.entry-audio-list {
+    padding: 0 1rem;
+}
+
+.entry-audio-featured {
+    border: 1px solid #c9c3b1;
+    border-top: 0;
+    margin: 0 0 2rem;
+    padding: 1rem;
+}
+
+.entry-audio-featured h2 {
+    font-size: 1rem;
+    margin: 0 0 0.5rem;
+}
+
+.entry-audio .entry-media {
+    margin: 1rem 0;
+}
+
+.entry-audio-featured .entry-media {
+    margin: 1rem 0;
+}
+
+.entry-image-gallery {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 1.25rem auto;
+    max-width: 416px;
+    width: 100%;
+}
+
+.entry-image {
+    margin: 0;
+    min-width: 0;
+}
+
+.entry-image img {
+    display: block;
+    height: auto;
+    max-width: 200px;
+    width: 100%;
+}
+
+.entry-image figcaption {
+    font-size: 0.85rem;
+    margin-top: 8px;
+    text-align: center;
+}
+
 .entry-label {
     font-size: 0.8rem;
     letter-spacing: 0.08em;
